@@ -75,9 +75,9 @@ def main():
     hints = [h for h in hits if h['tier'] == '提示']
     out = {}
     if hints:
-        notes.append('zh-lint 提示：' + '；'.join(f"{h.get('title', h['rule'])}「{h['match']}」" for h in hints[:6]))
+        notes.append('zh-replies 提示：' + '；'.join(f"{h.get('title', h['rule'])}「{h['match']}」" for h in hints[:6]))
     if problems:
-        notes.append('zh-lint：\n' + '\n'.join(f"  「{h['match']}」→ {h['hint']}" for h in problems[:8]))
+        notes.append('zh-replies：\n' + '\n'.join(f"  「{h['match']}」→ {h['hint']}" for h in problems[:8]))
     group = zh_group.group(payload.get('session_id'))
     han = len(zh_lint.CJK.findall(CODE.sub('', reply)))
     if hits or unsure or (group and human and han):
