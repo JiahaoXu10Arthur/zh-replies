@@ -47,7 +47,31 @@ def fake_claude(directory, result):
     return {'PATH': str(directory) + ':' + os.environ['PATH'], 'ZH_LINT_NO_MODEL': ''}
 
 
+def recording_claude(directory):
+    """A stand-in `claude` that saves each prompt it receives and answers with no hits."""
+    script = Path(directory) / 'claude'
+    script.write_text('#!/bin/sh\ncat > "$0.prompt.$$"\nprintf %s \'{"result": "{\\"hits\\": [], \\"unsure\\": []}"}\'\n')
+    script.chmod(0o755)
+    return {'PATH': str(directory) + ':' + os.environ['PATH'], 'ZH_LINT_NO_MODEL': ''}, script
+
+
 class StopHookTests(unittest.TestCase):
+    def test_only_mechanism_nine_sees_the_user_message_truncated(self):
+        asked = '要不要下载视频截帧？' + '长' * 2000
+        path = transcript([user('上一轮'), assistant('好。'), user(asked), assistant('我直接取了原文，比截帧准。')])
+        with tempfile.TemporaryDirectory() as directory:
+            env, script = recording_claude(directory)
+            code, out = run(path, env=env)
+            prompts = [f.read_text(encoding='utf-8') for f in script.parent.glob('claude.prompt.*')]
+        self.assertEqual(code, 0)
+        nine = [p for p in prompts if '=== 第 9 种 ===' in p]
+        others = [p for p in prompts if '=== 第 ' in p and '=== 第 9 种 ===' not in p]
+        self.assertEqual((len(nine), len(others)), (1, 9))
+        self.assertIn('要不要下载视频截帧？', nine[0])
+        self.assertIn('回复里回答它不算第 9 种', nine[0])
+        self.assertNotIn('长' * 1001, nine[0])
+        self.assertTrue(all('要不要下载视频截帧' not in p for p in others))
+
     def test_problem_in_final_reply_is_listed_as_pairs(self):
         path = transcript([user('之前的话'), assistant('等 CI 绿了再 merge。'), user('现在呢'), assistant('好，先看。'), tool_result(), assistant('等 CI 绿了由你 merge。')])
         code, out = run(path)
@@ -77,7 +101,13 @@ class StopHookTests(unittest.TestCase):
         plugin_ctx = json.loads(plugin.stdout)['hookSpecificOutput']['additionalContext']
         self.assertNotIn('先保留原意', plain_ctx)
         self.assertIn('先保留原意', plugin_ctx)
-        self.assertIn('七种问题', plugin_ctx)
+        self.assertIn('写完自查十种问题', plugin_ctx)
+
+    def test_empty_match_from_model_is_dropped(self):
+        path = transcript([user('问'), assistant('terminal pane 现在比较窄，拉宽一点能看全。')])
+        with tempfile.TemporaryDirectory() as directory:
+            env = fake_claude(directory, {'hits': [{'sentence': 'terminal pane 现在比较窄，拉宽一点能看全。', 'mechanism': 10, 'match': '', 'fix': ''}], 'unsure': [{'sentence': 'x', 'mechanism': 10, 'match': '', 'fix': ''}]})
+            self.assertEqual(run(path, env=env), (0, {}))
 
     def test_unsure_items_are_logged_but_not_shown(self):
         path = transcript([user('问'), assistant('这个方案站得住。')])

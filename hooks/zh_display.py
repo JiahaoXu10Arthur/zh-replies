@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import zh_off
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import zh_check
 import zh_lint
@@ -30,6 +32,8 @@ def split_complete(delta):
 
 def main():
     payload = json.load(sys.stdin)
+    if zh_off.off(payload):
+        return 0
     delta = payload.get('delta') or ''
     complete, partial = split_complete(delta)
     if not complete.strip() or complete.count('```') % 2 or zh_lint.CJK.search(complete) is None:

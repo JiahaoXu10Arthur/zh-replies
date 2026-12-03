@@ -82,7 +82,8 @@ def selected_targets(args):
     return rows
 
 
-HOOKS = (('UserPromptSubmit', 'zh_prompt_submit.py', 5), ('MessageDisplay', 'zh_display.py', 30), ('Stop', 'zh_lint_stop.py', 45))
+HOOKS = (('UserPromptSubmit', 'zh_prompt_submit.py', 5, None), ('MessageDisplay', 'zh_display.py', 30, None), ('Stop', 'zh_lint_stop.py', 45, None),
+         ('PreToolUse', 'zh_ask.py', 5, 'AskUserQuestion'))
 
 
 def hook_command(script):
@@ -95,19 +96,22 @@ def hooks_installed(claude_dir):
         return False
     hooks = json.loads(path.read_text(encoding='utf-8')).get('hooks', {})
     return all(any(h.get('command') == hook_command(script) for e in hooks.get(event, []) for h in e.get('hooks', []))
-               for event, script, _ in HOOKS)
+               for event, script, _, _ in HOOKS)
 
 
 def write_hooks(claude_dir, enable):
-    """Add or remove the three hook commands in <claude_dir>/settings.json; other settings untouched."""
+    """Add or remove the hook commands in <claude_dir>/settings.json; other settings untouched."""
     path = Path(claude_dir).expanduser().absolute() / 'settings.json'
     settings = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     hooks = settings.setdefault('hooks', {})
-    for event, script, timeout in HOOKS:
+    for event, script, timeout, matcher in HOOKS:
         command = hook_command(script)
         entries = [e for e in hooks.get(event, []) if not any(h.get('command') == command for h in e.get('hooks', []))]
         if enable:
-            entries.append({'hooks': [{'type': 'command', 'command': command, 'timeout': timeout}]})
+            entry = {'hooks': [{'type': 'command', 'command': command, 'timeout': timeout}]}
+            if matcher:
+                entry['matcher'] = matcher
+            entries.append(entry)
         if entries:
             hooks[event] = entries
         else:
@@ -174,7 +178,7 @@ def parser():
             group = s.add_mutually_exclusive_group()
             group.add_argument('--personal', type=Path)
             group.add_argument('--without-personal', action='store_true')
-            s.add_argument('--with-hooks', action='store_true', help='同时把三个 Claude Code hook 写进 settings.json')
+            s.add_argument('--with-hooks', action='store_true', help='同时把四个 Claude Code hook 写进 settings.json')
     sub.add_parser('vocab', help='从本机 transcript 收集你自己发过的消息，检查时你用过的词不报')
     sub.add_parser('rules', help='列出检查规则的名字；要关掉哪条，写进 ~/.claude/zh-replies/config.json 的 disabled_rules')
     s = sub.add_parser('reply', help='独立 Claude Code 问答；--check 才调用检查器')
@@ -197,8 +201,9 @@ def main():
             off = zh_lint.disabled_rules()
             for tier, name, _, _ in zh_lint.RULES:
                 print(f"[{tier}] {name}" + ('  （已关）' if name in off else ''))
-            for n in range(1, 9):
-                print(f"[问题] 机制{n}" + ('  （已关）' if f'机制{n}' in off else ''))
+            import zh_check
+            for n, title in sorted(zh_check.titles().items()):
+                print(f"[问题] 机制{n} {title}" + ('  （已关）' if f'机制{n}' in off else ''))
             print('关掉规则：在', zh_lint.CONFIG, '写 {"disabled_rules": ["规则名"]}')
             return 0
         if args.action == 'reply':

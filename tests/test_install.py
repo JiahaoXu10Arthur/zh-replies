@@ -56,10 +56,18 @@ class InstallTests(unittest.TestCase):
         self.assertEqual([h['command'] for e in data['hooks']['Stop'] for h in e['hooks']], ['echo theirs', 'python3 ' + str(ROOT / 'hooks' / 'zh_lint_stop.py')])
         self.assertEqual(data['hooks']['MessageDisplay'][0]['hooks'][0]['timeout'], 30)
         self.assertIn('UserPromptSubmit', data['hooks'])
+        ask = [e for e in data['hooks']['PreToolUse'] if e['hooks'][0]['command'] == 'python3 ' + str(ROOT / 'hooks' / 'zh_ask.py')]
+        self.assertEqual(len(ask), 1)
+        self.assertEqual(ask[0]['matcher'], 'AskUserQuestion')
+        self.assertEqual(ask[0]['hooks'][0]['timeout'], 5)
+        ours = [h['command'] for entries in data['hooks'].values() for e in entries for h in e['hooks'] if h['command'].startswith('python3 ' + str(ROOT / 'hooks'))]
+        self.assertEqual(len(ours), 4)
+        self.assertNotIn('matcher', data['hooks']['MessageDisplay'][0])
         self.assertTrue(json.loads(self.run_cli('status').stdout)['hooks_installed'])
         self.assertEqual(self.run_cli('disable').returncode, 0)
         data = json.loads(settings.read_text())
         self.assertEqual(data['hooks'], {'Stop': [{'hooks': [{'type': 'command', 'command': 'echo theirs'}]}]})
+        self.assertNotIn('PreToolUse', data['hooks'])
         self.assertFalse(json.loads(self.run_cli('status').stdout)['hooks_installed'])
 
     def test_install_without_flag_leaves_settings_alone(self):
