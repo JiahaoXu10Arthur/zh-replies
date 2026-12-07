@@ -11,10 +11,14 @@ def started_by_person(message):
 
 
 def turn(transcript_path):
-    """Return (reply text of the current turn, the message that started it, whether a /goal is active)."""
+    """Return (reply text of the current turn, the message that started it, whether a /goal is active, that message's promptId).
+
+    The file can be behind the conversation: a caller that knows this turn's prompt_id compares it with the promptId returned here.
+    """
     parts = []
     asked = ''
     goal = False
+    prompt_id = None
     for line in Path(transcript_path).open(encoding='utf-8'):
         try:
             entry = json.loads(line)
@@ -28,11 +32,12 @@ def turn(transcript_path):
         if entry.get('type') == 'user' and isinstance(content, str):
             parts = []
             asked = content
+            prompt_id = entry.get('promptId')
         elif entry.get('type') == 'assistant' and isinstance(content, list):
             texts = [p['text'] for p in content if isinstance(p, dict) and p.get('type') == 'text' and p.get('text')]
             if texts:
                 parts = texts
-    return '\n'.join(parts), asked, goal
+    return '\n'.join(parts), asked, goal, prompt_id
 
 
 def attended(asked, goal):

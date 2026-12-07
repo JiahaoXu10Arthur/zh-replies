@@ -47,9 +47,11 @@ def main():
     if long_batch:
         entries.append({'source': 'haiku', 'skipped': 'batch over %d chars' % MAX_MODEL_CHARS})
     use_model = not long_batch and not os.environ.get('ZH_DISPLAY_NO_MODEL')
-    if use_model and not zh_turn.attended(*zh_turn.turn(payload['transcript_path'])[1:]):
-        entries.append({'source': 'haiku', 'skipped': 'unattended turn'})
-        use_model = False
+    if use_model:
+        _, asked, goal, started = zh_turn.turn(payload['transcript_path'])
+        if started == payload.get('prompt_id') and not zh_turn.attended(asked, goal):
+            entries.append({'source': 'haiku', 'skipped': 'unattended turn'})
+            use_model = False
     if use_model:
         try:
             text, model_changes = zh_check.rewrite(shown, timeout=25, vocab=vocab)

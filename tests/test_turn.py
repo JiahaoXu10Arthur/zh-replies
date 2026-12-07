@@ -102,6 +102,16 @@ class TurnTests(unittest.TestCase):
     def test_turn_started_by_a_task_notification_runs_regex_only(self):
         self.assert_regex_only([user(TASK), assistant(REPLY)], TASK, attached=False)
 
+    def display_calls(self, started_prompt_id):
+        box = Sandbox()
+        path = transcript([dict(user(PEER), promptId=started_prompt_id)])
+        box.run('zh_display.py', {'session_id': 's', 'transcript_path': path, 'prompt_id': 'this-turn', 'turn_id': 't', 'message_id': 'm', 'index': 0, 'final': True, 'delta': REPLY + '\n'})
+        return box.model_calls()
+
+    def test_display_calls_the_model_when_the_transcript_has_not_caught_up_with_this_turn(self):
+        self.assertEqual(self.display_calls('this-turn'), 0)
+        self.assertEqual(self.display_calls('previous-turn'), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

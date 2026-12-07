@@ -33,7 +33,7 @@ def main():
     payload = json.load(sys.stdin)
     if zh_off.off(payload):
         return 0
-    reply, asked, goal = zh_turn.turn(payload['transcript_path'])
+    reply, asked, goal, _ = zh_turn.turn(payload['transcript_path'])
     human = zh_turn.attended(asked, goal)
     vocab = zh_vocab.load()
     hits = zh_lint.lint(reply)
