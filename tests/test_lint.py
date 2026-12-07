@@ -67,6 +67,9 @@ class LintTests(unittest.TestCase):
         self.assertEqual(rules('草稿，按微信口气：', '问题'), ['自造说法'])
         self.assertEqual(rules('说实话，这个说实在的不难。'), [])
         self.assertEqual(rules('坦白说，我没有独立训练过模型。', '问题'), ['英文动词直译'])
+        for takeaway in ('第 8 部分：可以拿走的', '同事能拿走的三样，现在都不能直接用', '给同事拿走的三样', '每一步怎么做，能拿走什么', '工程师的三样现在不能直接拿走', '可以单独拿走的三样东西', '让同事直接拿走 6.2 节的三样'):
+            self.assertEqual(rules(takeaway, '问题'), ['技术名词该用英文'], takeaway)
+        self.assertEqual(rules('把箱子拿走。东西被拿走了。他拿走了钥匙。wheel 事件被页面拿走了。让他拿走。'), [])
         self.assertEqual(rules('只能靠 handoff 和 CLAUDE.md 压住。', '问题'), ['比喻代替字面意思'])
         self.assertEqual(rules('两人都是踢球员，旧记录没有 ESPN link。', '问题'), ['技术名词该用英文'])
         self.assertEqual(rules('IR 是 Injured Reserve（伤病预备名单）。他负责踢 field goal、加分球和开球。', '问题'), ['技术名词该用英文'] * 2)
