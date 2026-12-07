@@ -9,8 +9,15 @@ from pathlib import Path
 HOOK = Path(__file__).resolve().parents[1] / 'hooks' / 'zh_display.py'
 
 
+def transcript():
+    tmp = tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False, encoding='utf-8')
+    tmp.write(json.dumps({'type': 'user', 'message': {'role': 'user', 'content': '问个问题'}}, ensure_ascii=False) + '\n')
+    tmp.close()
+    return tmp.name
+
+
 def run(delta, env=None):
-    payload = {'turn_id': 't', 'message_id': 'm', 'index': 0, 'final': True, 'delta': delta}
+    payload = {'transcript_path': transcript(), 'turn_id': 't', 'message_id': 'm', 'index': 0, 'final': True, 'delta': delta}
     merged = dict(os.environ, ZH_DISPLAY_NO_MODEL='1', HOME=env.pop('HOME') if env and 'HOME' in env else os.environ['HOME'])
     merged.update(env or {})
     done = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, env=merged)

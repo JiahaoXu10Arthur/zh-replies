@@ -2,7 +2,7 @@
 
 stdin 收 Claude Code 的 hook JSON（含 transcript_path、stop_hook_active）。
 取最后一条用户消息之后所有 assistant text，先交给 zh_lint（正则），再交给 zh_check（haiku 按机制判）。
-这一轮是由 task-notification、hook feedback 这类程序消息触发的，就只运行正则、只提示，不调 haiku，也不要求模型改写。
+这一轮没有人在看（见 zh_turn.py），就只运行正则、只提示，不调 haiku，也不要求模型改写。
 不让模型改写。命中的句子以「原句 → 改法」成对列在 systemMessage 里给用户看，并写进 ~/.claude/zh-replies/stop-log.jsonl；
 下一条用户消息发出时，zh_prompt_submit.py 把这份记录附给模型，模型在写下一条之前知道上一条错在哪。
 只检查这一轮最后一条 assistant 消息，中途的过渡句不查。haiku 调用失败时只在 systemMessage 里说一句。
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import zh_group
 import zh_off
+import zh_turn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import zh_check
@@ -28,36 +29,12 @@ import zh_vocab
 
 LOG = Path.home() / '.claude' / 'zh-replies' / 'stop-log.jsonl'
 CODE = re.compile(r'```[\s\S]*?```|`[^`\n]*`')
-AUTOMATED = ('<task-notification>', '<system-reminder>', '<ci-monitor-event>', '<channel ', 'Stop hook feedback:', '[Request interrupted')
-
-
-def final_reply(transcript_path):
-    """Return (reply text of the current turn, whether a person typed the message that started it, that message)."""
-    parts = []
-    human = True
-    asked = ''
-    for line in Path(transcript_path).open(encoding='utf-8'):
-        try:
-            entry = json.loads(line)
-        except ValueError:
-            continue
-        content = entry.get('message', {}).get('content')
-        if entry.get('type') == 'user' and isinstance(content, str):
-            parts = []
-            human = not content.lstrip().startswith(AUTOMATED)
-            asked = content
-        elif entry.get('type') == 'assistant' and isinstance(content, list):
-            texts = [p['text'] for p in content if isinstance(p, dict) and p.get('type') == 'text' and p.get('text')]
-            if texts:
-                parts = texts
-    return '\n'.join(parts), human, asked
-
-
 def main():
     payload = json.load(sys.stdin)
     if zh_off.off(payload):
         return 0
-    reply, human, asked = final_reply(payload['transcript_path'])
+    reply, asked, goal = zh_turn.turn(payload['transcript_path'])
+    human = zh_turn.attended(asked, goal)
     vocab = zh_vocab.load()
     hits = zh_lint.lint(reply)
     notes = []

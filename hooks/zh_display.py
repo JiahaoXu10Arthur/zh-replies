@@ -2,6 +2,7 @@
 
 stdin 收 {turn_id, message_id, index, final, delta}。delta 是这一批刚写完的行。
 先用 zh_lint.substitute 做一对一替换（瞬间），再交给 haiku 改写有毛病的句子（几秒）。一批超过 300 个汉字就只做替换，haiku 来不及。
+这一轮没有人在看（见 zh_turn.py）也只做替换。
 只改完整的行；delta 末尾没换行的那一截不动。code block 里的行不动。
 每次有改动就往 ~/.claude/zh-replies/display-log.jsonl 追加一条：换前、换后、谁换的、机制，供以后评估。
 输出 hookSpecificOutput.displayContent；没有改动就不输出。环境变量 ZH_DISPLAY_NO_MODEL=1 只做替换。
@@ -14,6 +15,7 @@ import sys
 from pathlib import Path
 
 import zh_off
+import zh_turn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import zh_check
@@ -44,7 +46,11 @@ def main():
     long_batch = len(zh_lint.CJK.findall(complete)) > MAX_MODEL_CHARS
     if long_batch:
         entries.append({'source': 'haiku', 'skipped': 'batch over %d chars' % MAX_MODEL_CHARS})
-    if not long_batch and not os.environ.get('ZH_DISPLAY_NO_MODEL'):
+    use_model = not long_batch and not os.environ.get('ZH_DISPLAY_NO_MODEL')
+    if use_model and not zh_turn.attended(*zh_turn.turn(payload['transcript_path'])[1:]):
+        entries.append({'source': 'haiku', 'skipped': 'unattended turn'})
+        use_model = False
+    if use_model:
         try:
             text, model_changes = zh_check.rewrite(shown, timeout=25, vocab=vocab)
             if model_changes:

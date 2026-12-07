@@ -1,6 +1,6 @@
 """Claude Code UserPromptSubmit hook：把十种机制附在用户消息后面给模型看，让规则紧贴着生成。
 
-程序发的消息（task-notification 等）不附。输出 hookSpecificOutput.additionalContext。
+没有人在看的轮次（见 zh_turn.py）不附。输出 hookSpecificOutput.additionalContext。
 作为 plugin 运行时（有 CLAUDE_PLUGIN_ROOT 环境变量）没有 CLAUDE.md 里的规则 block，所以把 rules/core.md 也一起附上。
 """
 import json
@@ -10,11 +10,11 @@ from pathlib import Path
 
 import zh_group
 import zh_off
+import zh_turn
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import zh_check
-AUTOMATED = ('<task-notification>', '<system-reminder>', '<ci-monitor-event>', '<channel ', 'Stop hook feedback:', '[Request interrupted')
 
 
 LOG = Path.home() / '.claude' / 'zh-replies' / 'stop-log.jsonl'
@@ -39,7 +39,10 @@ def main():
     if zh_off.off(payload):
         return 0
     prompt = (payload.get('prompt') or '').lstrip()
-    if not prompt or prompt.startswith(AUTOMATED):
+    if not prompt or not zh_turn.started_by_person(prompt):
+        return 0
+    path = payload.get('transcript_path')
+    if path and Path(path).exists() and zh_turn.turn(path)[2]:
         return 0
     if zh_group.group(payload.get('session_id')) == 'titles':
         mechanisms = ''.join(f'{n}. {title}\n' for n, title in sorted(zh_check.titles().items()))

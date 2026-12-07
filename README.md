@@ -133,9 +133,9 @@ install 把规则写成一个带标记的 block，文件里的其他内容原样
 {"type": "command", "command": "python3 /ABS/PATH/zh-replies/hooks/zh_lint_stop.py", "timeout": 45}
 ```
 
-- `hooks/zh_prompt_submit.py`（UserPromptSubmit）：程序自动发出的消息不附加规则。
-- `hooks/zh_display.py`（MessageDisplay）：只改完整的行，code block 和引号里的内容不改。一次显示的文字超过 300 个汉字时只做 regex 替换，haiku 超时就显示原文。设置 `ZH_DISPLAY_NO_MODEL=1` 可以只做 regex 替换。
-- `hooks/zh_lint_stop.py`（Stop）：只检查这一轮的最后一条回复。由 task-notification 这类程序消息触发的那一轮只运行 regex。设置 `ZH_LINT_NO_MODEL=1` 可以跳过 haiku。
+- `hooks/zh_prompt_submit.py`（UserPromptSubmit）：没有人在看的轮次不附加规则。这样的轮次有三种：程序自动发出的消息（task-notification 这一类）开始的，另一个 Claude session 发来的消息开始的，`/goal` 生效期间的。判断写在 `hooks/zh_turn.py`。
+- `hooks/zh_display.py`（MessageDisplay）：只改完整的行，code block 和引号里的内容不改。一次显示的文字超过 300 个汉字时只做 regex 替换，haiku 超时就显示原文。设置 `ZH_DISPLAY_NO_MODEL=1` 可以只做 regex 替换。没有人在看的轮次也只做 regex 替换。
+- `hooks/zh_lint_stop.py`（Stop）：只检查这一轮的最后一条回复。没有人在看的轮次只运行 regex。设置 `ZH_LINT_NO_MODEL=1` 可以跳过 haiku。
 - `hooks/zh_ask.py`（PreToolUse，matcher 是 AskUserQuestion）：问题和选项显示之前照 wordlist 做一对一替换，不调用 haiku。`header` 不改。
 
 </details>
